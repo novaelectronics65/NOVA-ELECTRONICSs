@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin NOVA ELECTRÓNICS</title>
+
+<style>
+body{ font-family: Arial, sans-serif; margin:20px; background:#f9f9f9; }
+h1{ text-align:center; margin-bottom:20px; }
+
+.container{ display:flex; gap:20px; }
+
+#productos-admin{ flex:2; }
+
+#productos-admin div{
+border:1px solid #ccc;
+padding:10px;
+margin-bottom:10px;
+background:#fff;
+border-radius:6px;
+position:relative;
+}
+
+#historial-ventas{
+flex:1;
+max-width:350px;
+background:white;
+border-radius:6px;
+padding:10px;
+height:80vh;
+overflow-y:auto;
+border:1px solid #ccc;
+}
+
+.venta{
+border-bottom:1px solid #ccc;
+padding:6px;
+margin-bottom:6px;
+border-radius:6px;
+position:relative;
+}
+
+.venta button{
+position:absolute;
+top:6px;
+right:6px;
+background:#d9534f;
+color:white;
+border:none;
+border-radius:4px;
+padding:2px 6px;
+cursor:pointer;
+}
+
+.venta div{
+margin-left:10px;
+font-size:14px;
+}
+
+input, select{
+margin:2px;
+padding:4px;
+width:120px;
+}
+
+button{
+margin-left:5px;
+padding:4px 6px;
+cursor:pointer;
+}
+
+.img-mini{
+width:80px;
+height:80px;
+object-fit:contain;
+margin-right:10px;
+border:1px solid #ccc;
+border-radius:4px;
+}
+
+.producto-nombre{
+cursor:pointer;
+font-weight:bold;
+color:#0a1f44;
+display:inline-block;
+}
+
+.panel{
+position:absolute;
+top:100%;
+left:0;
+background:#f1f1f1;
+border:1px solid #ccc;
+border-radius:6px;
+padding:10px;
+display:none;
+z-index:100;
+width:95%;
+box-shadow:0 4px 10px rgba(0,0,0,0.1);
+margin-top:5px;
+}
+
+.panel input,
+.panel label,
+.panel button{
+display:block;
+margin:4px 0;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Panel de Administración - NOVA ELECTRÓNICS</h1>
+<div id="login-container" style="text-align:center; margin-bottom:20px;">
+  <h2>Login Admin</h2>
+  <input type="email" id="login-email" placeholder="Correo">
+  <input type="password" id="login-password" placeholder="Contraseña">
+  <button onclick="login()">Iniciar Sesión</button>
+  <p id="login-error" style="color:red;"></p>
+</div>
+
+<button onclick="agregarProductoAdmin()">➕ Agregar Producto</button>
+
+<div class="container">
+
+<div id="productos-admin"></div>
+
+<div id="historial-ventas">
+<h2>Historial de Ventas</h2>
+<button onclick="vaciarHistorial()" style="margin-bottom:10px;background:#d9534f;color:white;padding:6px;border:none;border-radius:6px;cursor:pointer;">
+🗑️ Vaciar Historial de Ventas
+</button>
+<div id="ventas-lista"></div>
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import { getDatabase, ref, set, get, remove, onValue, push } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+
+/* FIREBASE */
+const firebaseConfig = {
+    apiKey: "AIzaSyAY-34IGzLupQs-V79Ug6fbOGLiGaM94SM",
+    authDomain: "nova-electronicss-d25e1.firebaseapp.com",
+    projectId: "nova-electronicss-d25e1",
+    storageBucket: "nova-electronicss-d25e1.firebasestorage.app",
+    messagingSenderId: "827826119473",
+    appId: "1:827826119473:web:277ee3171cd1e65ed00610"
+};
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+const auth = getAuth(app);
+
+// Email y contraseña del admin
+const ADMIN_EMAIL = "gamboamenesesbrayanandres996@gmail.com";
+const ADMIN_PASSWORD = "TuContraseñaSegura123"; // Cambia esto por la contraseña que quieras
+
+// Crear usuario admin si no existe
+import { createUserWithEmailAndPassword, fetchSignInMethodsForEmail } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+
+fetchSignInMethodsForEmail(auth, ADMIN_EMAIL)
+  .then(methods => {
+    if (methods.length === 0) {
+      // Si no existe, lo creamos
+      createUserWithEmailAndPassword(auth, ADMIN_EMAIL, ADMIN_PASSWORD)
+        .then(userCredential => {
+          console.log("Usuario admin creado:", userCredential.user.email);
+        })
+        .catch(error => {
+          console.error("Error creando usuario admin:", error.message);
+        });
+    } else {
+      console.log("Usuario admin ya existe");
+    }
+  })
+  .catch(error => {
+    console.error("Error verificando usuario admin:", error.message);
+  });
+
+// Función de login
+function login() {
+  const email = document.getElementById("login-email").value;
+  const password = document.getElementById("login-password").value;
+
+  signInWithEmailAndPassword(auth, email, password)
+    .then((userCredential) => {
+      if (userCredential.user.email !== ADMIN_EMAIL) {
+        document.getElementById("login-error").innerText = "No tienes permisos de admin";
+        auth.signOut();
+        return;
+      }
+      document.getElementById("login-container").style.display = "none";
+      document.querySelector(".container").style.display = "flex";
+    })
+    .catch((error) => {
+      document.getElementById("login-error").innerText = error.message;
+    });
+}
+window.login = login;
+
+onAuthStateChanged(auth, (user) => {
+  if (user && user.email === ADMIN_EMAIL) {
+    document.getElementById("login-container").style.display = "none";
+    document.querySelector(".container").style.display = "flex";
+  } else {
+    document.getElementById("login-container").style.display = "block";
+    document.querySelector(".container").style.display = "none";
+  }
+});
+
+/* VARIABLES */
+let todosProductos = [];
+let historialVentas = [];
+
+
+/* CARGAR PRODUCTOS */
+const productosRef = ref(database,'productos/');
+onValue(productosRef,(snapshot)=>{
+    todosProductos = [];
+    if(snapshot.exists()){
+        snapshot.forEach(child=>{
+            todosProductos.push({ id: child.key, ...child.val() });
+        });
+    }
+    mostrarAdminProductos();
+});
+
+
+/* CARGAR HISTORIAL CORRECTO */
+const ventasRef = ref(database,'historialVentas/'); // <-- aquí estaba el error
+onValue(ventasRef,(snapshot)=>{
+    historialVentas = [];
+    if(snapshot.exists()){
+        snapshot.forEach(child=>{
+            historialVentas.push({ id: child.key, ...child.val() });
+        });
+    }
+    mostrarHistorial();
+});
+
+
+/* GUARDAR PRODUCTO */
+function guardarAdmin(){
+    todosProductos.forEach(p=>{
+        set(ref(database,'productos/'+p.id),p);
+    });
+}
+
+
+/* MOSTRAR PRODUCTOS */
+function mostrarAdminProductos(){
+    const contenedor = document.getElementById("productos-admin");
+    contenedor.innerHTML="";
+    todosProductos.forEach(p=>{
+        const div = document.createElement("div");
+        div.innerHTML = `
+        <div class="producto-nombre" onclick="togglePanel('${p.id}')">${p.nombre}</div>
+        <div class="panel" id="panel-${p.id}">
+            <img src="${p.imagen}" class="img-mini" onerror="this.style.display='none'">
+            <input type="text" value="${p.nombre}" onchange="editarProducto('${p.id}','nombre',this.value)" placeholder="Nombre">
+            <input type="text" value="${p.codigo || ''}" onchange="editarProducto('${p.id}','codigo',this.value)" placeholder="Código">
+            <input type="number" value="${p.precio}" onchange="editarProducto('${p.id}','precio',Number(this.value))" placeholder="Precio">
+            <input type="number" value="${p.stock || 0}" onchange="editarProducto('${p.id}','stock',Number(this.value))" placeholder="Stock">
+            <input type="text" value="${p.categoria}" onchange="editarProducto('${p.id}','categoria',this.value)" placeholder="Categoría">
+            <input type="file" accept="image/*" onchange="subirImagen(event,'${p.id}')">
+            <button onclick="quitarImagen('${p.id}')">❌ Quitar Imagen</button>
+            <input type="text" value="${p.datasheet}" onchange="editarProducto('${p.id}','datasheet',this.value)" placeholder="URL Datasheet">
+            <label>Función Extra
+                <input type="checkbox" ${p.funcionExtra?'checked':''} onchange="editarProducto('${p.id}','funcionExtra',this.checked);toggleExtraInput('${p.id}',this.checked)">
+            </label>
+            <div id="extra-input-${p.id}" style="display:${p.funcionExtra?'block':'none'};">
+                <label>Opciones (separadas por coma)</label>
+                <input type="text" value="${p.opcionesExtra ? p.opcionesExtra.join(', ') : ''}" onchange="editarProducto('${p.id}','opcionesExtra',this.value.split(',').map(op=>op.trim()))">
+            </div>
+            <label>Destacado
+                <input type="checkbox" ${p.destacado?'checked':''} onchange="editarProducto('${p.id}','destacado',this.checked)">
+            </label>
+            <label>Agotado
+                <input type="checkbox" ${p.agotado?'checked':''} onchange="editarProducto('${p.id}','agotado',this.checked)">
+            </label>
+            <button onclick="eliminarProducto('${p.id}')">❌ Eliminar</button>
+            <button onclick="togglePanel('${p.id}')" style="background:#d9534f;color:white;">Cerrar</button>
+        </div>
+        `;
+        contenedor.appendChild(div);
+    });
+}
+
+
+/* EDITAR PRODUCTO */
+function editarProducto(id,campo,valor){
+    const producto = todosProductos.find(p=>p.id===id);
+    if(producto){
+        producto[campo]=valor;
+        set(ref(database,'productos/'+id),producto);
+    }
+}
+
+
+/* IMAGEN */
+function subirImagen(event,id){
+    const archivo = event.target.files[0];
+    if(!archivo) return;
+    const reader = new FileReader();
+    reader.onload=function(e){
+        editarProducto(id,'imagen',e.target.result);
+    };
+    reader.readAsDataURL(archivo);
+}
+
+function quitarImagen(id){
+    editarProducto(id,'imagen','');
+}
+
+
+/* ELIMINAR */
+function eliminarProducto(id){
+    if(!confirm("¿Eliminar producto?")) return;
+    remove(ref(database,'productos/'+id));
+}
+
+
+/* AGREGAR PRODUCTO */
+function agregarProductoAdmin(){
+    const nuevo = {
+        nombre:"Nuevo Producto",
+        codigo:"",
+        categoria:"",
+        precio:0,
+        imagen:"",
+        datasheet:"",
+        stock:0,
+        destacado:false,
+        agotado:false,
+        funcionExtra:false,
+        opcionesExtra:[]
+    };
+    push(ref(database,'productos'),nuevo);
+}
+
+
+/* PANEL */
+function togglePanel(id){
+    const panel = document.getElementById("panel-"+id);
+    panel.style.display = panel.style.display==="block"?"none":"block";
+}
+
+function toggleExtraInput(id,activo){
+    document.getElementById("extra-input-"+id).style.display = activo?"block":"none";
+}
+
+
+/* HISTORIAL */
+function mostrarHistorial(){
+    const cont = document.getElementById("ventas-lista");
+    cont.innerHTML="";
+    if(historialVentas.length===0){
+        cont.innerHTML="<p>No hay ventas registradas.</p>";
+        return;
+    }
+    historialVentas.forEach((venta,index)=>{
+        const div = document.createElement("div");
+        div.className="venta";
+        div.innerHTML = `<strong>Venta ${index+1} - ${venta.fecha} - Total: $${venta.total}</strong>`;
+        venta.productos.forEach(p=>{
+            const pDiv = document.createElement("div");
+            pDiv.innerText = `${p.nombre} x ${p.cantidad} = $${p.precio*p.cantidad}`;
+            div.appendChild(pDiv);
+        });
+        const btn = document.createElement("button");
+        btn.innerText = "🗑️";
+        btn.onclick = () => window.eliminarVenta(venta.id);  // ← usar la función global
+        div.appendChild(btn);
+        cont.appendChild(div);
+    });
+}
+function vaciarHistorial() {
+  if (!confirm("¿Quieres vaciar todo el historial de ventas?")) return;
+  const refVentas = ref(database, 'historialVentas/');
+  remove(refVentas);
+}
+
+
+/* FUNCIONES GLOBALES */
+window.agregarProductoAdmin = agregarProductoAdmin;
+window.editarProducto = editarProducto;
+window.togglePanel = togglePanel;
+window.toggleExtraInput = toggleExtraInput;
+window.subirImagen = subirImagen;
+window.quitarImagen = quitarImagen;
+window.eliminarProducto = eliminarProducto;
+window.vaciarHistorial = vaciarHistorial;
+
+
+// Para eliminar venta individual:
+window.eliminarVenta = (id) => {
+    if(!confirm("¿Eliminar esta venta?")) return;
+    remove(ref(database,'historialVentas/'+id));
+};
+
+</script>
+
+</body>
+</html>

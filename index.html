@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>NOVA ELECTRÓNICS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{ box-sizing:border-box; margin:0; padding:0; }
+body{ font-family:Arial; background:#f4f4f4; overflow-x:hidden; padding-bottom:70px; }
+
+header { background:#0a1f44; color:white; padding:12px; display:flex; flex-direction:column;
+    position:sticky; top:0; z-index:1000; box-shadow:0 4px 10px rgba(0,0,0,0.2);}
+header h1{ font-size:22px; margin-bottom:10px; }
+
+.nav-icons{ display:flex; align-items:center; gap:15px; margin-bottom:10px; }
+.nav-icons span{ cursor:pointer; position:relative; }
+.nav-icons span #contador{ position:absolute; top:-8px; right:-10px;
+    background:red; color:white; border-radius:50%; padding:2px 6px; font-size:12px; }
+
+#buscador{ width:100%; padding:8px; border-radius:8px; border:none; outline:none; }
+
+.container{ max-width:1200px; margin:auto; padding:20px; }
+#productos{
+display:grid;
+grid-template-columns: repeat(2,1fr);
+gap:12px;
+}
+
+@media (min-width:768px){
+#productos{
+grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+}
+}
+
+#destacados{ display:flex; gap:12px; overflow-x:auto; padding-bottom:10px; scroll-snap-type:x mandatory; }
+#destacados::-webkit-scrollbar{ display:none; }
+#destacados .producto{ min-width:160px; scroll-snap-align:start; }
+
+.producto{ background:white; border-radius:14px; padding:10px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.1); display:flex; flex-direction:column; gap:6px; transition:0.2s; }
+.producto:hover{ transform:scale(1.03); }
+.producto img{ width:100%; height:140px; object-fit:cover; border-radius:10px; }
+
+.precio{ color:#0a1f44; font-weight:bold; font-size:16px; }
+.btn-carrito{
+background:#0a1f44;
+color:white;
+border:none;
+padding:10px;
+border-radius:10px;
+cursor:pointer;
+font-size:14px;
+width:100%;
+}
+.btn-carrito:hover{ background:#163a7a; }
+
+.producto h3{ font-size:16px; margin:5px 0; }
+.producto .datasheet a{ font-size:12px; color:#0a1f44; text-decoration:none; }
+.producto .datasheet a:hover{ text-decoration:underline; }
+.producto button, .producto input[type="number"]{ margin-top:6px; cursor:pointer; padding:8px 10px; border:none; border-radius:8px; font-size:14px; }
+.producto.agotado button, .producto.agotado input[type="number"]{ opacity:0.5; pointer-events:none; cursor:default; }
+
+.highlight{ background: #4da6ff; }
+
+footer{ background:#0a1f44; color:white; text-align:center; padding:15px; margin-top:30px; }
+footer a{ color:#4da6ff; text-decoration:none; }
+footer a:hover{ text-decoration:underline; }
+
+/* Barra inferior tipo app */
+.bottom-bar{
+    position:fixed; bottom:0; left:0; width:100%;
+    background:white; display:flex; justify-content:space-around; align-items:center;
+    padding:10px 0; box-shadow:0 -3px 10px rgba(0,0,0,0.15); z-index:3000;
+}
+.bottom-bar div{ font-size:14px; cursor:pointer; text-align:center; color:#0a1f44; }
+.bottom-bar span{ display:block; font-size:20px; }
+@media (min-width:768px){ .bottom-bar{ display:none; } }
+
+#overlay{ position:fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); display:none; z-index:1990; }
+
+#sidebar-carrito, #sidebar-favoritos, #sidebar-categorias{
+    position:fixed; right:-100%; top:0; width:320px; height:100%; background:white;
+    box-shadow:-3px 0 12px rgba(0,0,0,0.2); transition:right 0.3s ease; padding:15px; z-index:2000;
+}
+#sidebar-carrito.visible, #sidebar-favoritos.visible, #sidebar-categorias.visible, #sidebar-extra.visible{ right:0; }
+#sidebar-carrito h3, #sidebar-favoritos h3, #sidebar-categorias h3, #sidebar-extra h3{ margin-bottom:10px; font-size:18px; }
+
+.inner{ overflow-y:auto; max-height:75vh; }
+.category-box{ display:inline-block; background:#0a1f44; color:white; padding:5px 10px; border-radius:4px; margin:3px; cursor:pointer; }
+/* Notificación carrito */
+#notificacion-carrito{
+position:fixed;
+top:20px;
+right:20px;
+background:#0a1f44;
+color:white;
+padding:12px 18px;
+border-radius:8px;
+font-size:14px;
+opacity:0;
+transform:translateY(-20px);
+transition:0.3s;
+z-index:5000;
+}
+
+#notificacion-carrito.mostrar{
+opacity:1;
+transform:translateY(0);
+}
+
+/* Animación producto al carrito */
+/* Animación producto al carrito */
+.fly-img{
+position:fixed;
+z-index:6000;
+width:60px;
+height:60px;
+object-fit:contain;
+pointer-events:none;
+transition:all 0.8s ease;
+}
+
+/* AJUSTES PARA CELULAR */
+@media (max-width:600px){
+
+header h1{
+font-size:18px;
+}
+
+.nav-icons{
+gap:10px;
+}
+
+#buscador{
+margin-top:6px;
+}
+
+}
+
+/* Carrito tipo APP en celular */
+@media (max-width:600px){
+
+#sidebar-carrito{
+width:100%;
+right:-100%;
+}
+
+#sidebar-carrito.visible{
+right:0;
+}
+
+}
+/* ===== Carrito tipo APP - Móvil ===== */
+@media (max-width:600px){
+
+  /* Contenedor de cada producto en el carrito */
+  #sidebar-carrito .inner div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f9f9f9;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+  }
+
+  /* Imagen del producto más grande */
+  #sidebar-carrito .inner div img {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    border-radius: 8px;
+  }
+
+  /* Texto del nombre y precio más grande */
+  #sidebar-carrito .inner div div {
+    font-size: 16px;
+    text-align: center;
+  }
+
+  /* Botones de cantidad y eliminar más grandes */
+  #sidebar-carrito .inner div button {
+    padding: 8px 12px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
+
+  /* Subtotal y cantidad centrados */
+  #sidebar-carrito .inner div span {
+    font-size: 16px;
+    text-align: center;
+  }
+
+  /* Total del carrito */
+  #carrito-total {
+    font-size: 18px;
+    text-align: center;
+    margin-top: 15px;
+  }
+
+  /* Botones vaciar/comprar más grandes */
+  #sidebar-carrito button {
+    font-size: 16px;
+    padding: 12px;
+  }
+
+  /* Scroll suave y seguro */
+  #sidebar-carrito .inner {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <h1>⚡ NOVA ELECTRÓNICS</h1>
+  <div class="nav-icons">
+    <span onclick="toggleCarrito()">🛒 Carrito <span id="contador">0</span></span>
+    <span onclick="toggleFavoritos()">⭐ Favoritos</span>
+    <span onclick="toggleCategorias()">📂 Categorías</span>
+    <input type="text" id="buscador" placeholder="Buscar..." onkeyup="buscar()">
+  </div>
+</header>
+
+<div class="container">
+  <h2>Productos Destacados</h2>
+  <div id="destacados"></div>
+
+  <h2>Todos los Productos</h2>
+  <div id="productos"></div>
+</div>
+
+<div id="overlay" onclick="cerrarSidebars()"></div>
+
+<div id="sidebar-carrito">
+  <h3>Tu carrito 🛒</h3>
+  <div class="inner" id="carrito"></div>
+  <div id="carrito-total" style="margin-top:15px; font-weight:bold;"></div>
+  <button onclick="vaciarCarrito()" style="width:100%;background:#d9534f;color:white;padding:10px;border:none;border-radius:6px;cursor:pointer;margin-top:10px;">🗑️ Vaciar carrito</button>
+  <button onclick="comprar()" style="width:100%;background:#4da6ff;color:white;padding:10px;border:none;border-radius:6px;cursor:pointer;margin-top:10px;">💳 Comprar</button>
+</div>
+
+<div id="sidebar-favoritos">
+  <h3>Favoritos ⭐</h3>
+  <div class="inner" id="favoritos-sidebar"></div>
+  <button onclick="vaciarFavoritos()" style="width:100%;background:#d9534f;color:white;padding:10px;border:none;border-radius:6px;cursor:pointer;margin-top:10px;">🗑️ Vaciar favoritos</button>
+</div>
+
+<div id="sidebar-categorias">
+  <h3>Categorías</h3>
+  <div class="inner" id="categorias"></div>
+</div>
+
+<div class="bottom-bar">
+  <div onclick="scrollToTop()"><span>🏠</span>Inicio</div>
+  <div onclick="toggleCategorias()"><span>📂</span>Categorías</div>
+  <div onclick="toggleFavoritos()"><span>⭐</span>Favoritos</div>
+  <div onclick="toggleCarrito()"><span>🛒</span>Carrito</div>
+</div>
+
+<footer>
+  Contacto: <a href="https://wa.me/573229132955" target="_blank">WhatsApp NOVA ELECTRÓNICS</a>
+</footer>
+<div id="notificacion-carrito"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import { getDatabase, ref, onValue, push, set, update } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-database.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAY-34IGzLupQs-V79Ug6fbOGLiGaM94SM",
+    authDomain: "nova-electronicss-d25e1.firebaseapp.com",
+    projectId: "nova-electronicss-d25e1",
+    storageBucket: "nova-electronicss-d25e1.firebasestorage.app",
+    messagingSenderId: "827826119473",
+    appId: "1:827826119473:web:277ee3171cd1e65ed00610"
+};
+
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+
+// --- Historial ventas ---
+const historialRef = ref(database, 'historialVentas/');
+function guardarVentaFirebase(venta){
+    const newVentaRef = push(historialRef);
+    set(newVentaRef, venta);
+}
+function descontarStock(productos){
+
+  productos.forEach(item => {
+
+    const productoDB = todosProductos.find(p => p.id === item.id);
+
+    if(!productoDB) return;
+
+    const nuevoStock = (productoDB.stock ?? 0) - item.cantidad;
+
+    const productoRef = ref(database, 'productos/' + item.id);
+
+    update(productoRef, {
+      stock: nuevoStock < 0 ? 0 : nuevoStock
+    });
+
+  });
+
+}
+// --- Productos ---
+const productosRef = ref(database, 'productos/');
+let todosProductos = [];
+
+onValue(productosRef, snapshot => {
+
+    todosProductos = [];
+
+    if(snapshot.exists()){
+        snapshot.forEach(child => {
+            todosProductos.push({
+                id: child.key,
+                ...child.val()
+            });
+        });
+    }
+
+    sincronizarCarrito();
+    mostrarProductos();
+    mostrarFavoritos();
+    mostrarCategorias();
+
+    console.log("Productos cargados:", todosProductos.length);
+
+}, error => { 
+    console.error("❌ Error al conectar con Firebase:", error); 
+});
+
+// --- Variables globales ---
+let carrito = JSON.parse(localStorage.getItem("carrito")) || [];
+let favoritos = JSON.parse(localStorage.getItem("favoritos")) || [];
+let opcionElegida = {};
+let productoConExtra = {};
+// --- Mostrar productos ---
+  function mostrarProductos(productos=null, highlight=""){
+    const prods = productos || todosProductos;
+    const contenedor = document.getElementById("productos");
+    const destacadosCont = document.getElementById("destacados");
+    contenedor.innerHTML = "";
+    destacadosCont.innerHTML = "";
+
+    prods.forEach(p => {
+      const div = document.createElement("div");
+      div.className = "producto";
+      if((p.stock ?? 0) <= 0){
+       div.classList.add("agotado");
+      }
+
+      let nombre = p.nombre;
+      if(highlight){
+        const regex = new RegExp(`(${highlight})`, "gi");
+        nombre = nombre.replace(regex, `<span class="highlight">$1</span>`);
+      }
+
+      div.innerHTML = `
+<img src="${p.imagen}" onerror="this.style.display='none'">
+<h3>${nombre}</h3>
+<p style="font-size:12px;color:${(p.stock ?? 0) <= 0 ? 'red' : 'gray'};">
+${(p.stock ?? 0) <= 0 ? '❌ Sin stock' : 'Stock: ' + p.stock}
+</p>
+<div class="precio">$${p.precio}</div>
+<p style="font-size:12px;color:gray;">
+Stock: ${p.stock ?? 0}
+</p>
+<p class="datasheet"><a href="${p.datasheet}" target="_blank">Datasheet</a></p>
+<div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+  <input type="number" value="1" min="1" id="cantidad-${p.id}" style="width:55px;padding:4px;border-radius:6px;border:1px solid #ccc;">
+  <button class="btn-carrito" onclick="agregarAlCarritoConCantidad('${p.id}')">🛒 Agregar</button>
+</div>
+<button style="background:white;color:#0a1f44;border:1px solid #0a1f44;padding:6px;border-radius:6px;margin-top:6px;cursor:pointer;"
+onclick="agregarAFavoritos('${p.id}')">⭐ Favoritos</button>
+${p.funcionExtra ? `<button style="margin-top:6px;"onclick="abrirExtra('${p.id}')"> Elegir</button>` : ""}
+`;
+
+      contenedor.appendChild(div);
+      if(p.destacado){
+        const divDest = div.cloneNode(true);
+        destacadosCont.appendChild(divDest);
+      }
+    });
+  }
+
+  // --- Carrito ---
+  function sincronizarCarrito(){
+
+  carrito = carrito.filter(item => {
+    const p = todosProductos.find(x => x.id === item.id);
+
+    if(!p || p.agotado) return false;
+
+    // actualizar precio si cambió en admin
+    item.precio = p.precio;
+    item.imagen = p.imagen;
+
+    return true;
+  });
+
+  guardarCarrito();
+}
+  
+
+  function agregarAlCarritoConCantidad(id){
+    const p = todosProductos.find(x=>x.id===id);
+    const imgProducto = document.querySelector(`#cantidad-${id}`).closest(".producto").querySelector("img");
+if(imgProducto){
+  animarAlCarrito(imgProducto);
+}
+    if(!p || p.agotado) return;
+    if(p.stock <= 0){
+    alert("Producto sin stock");
+    return;
+    }
+    const cantidadInput = document.getElementById(`cantidad-${id}`);
+    const cantidad = parseInt(cantidadInput.value) || 1;
+    if(cantidad > (p.stock ?? 0)){
+     alert("No hay suficiente stock disponible");
+     return;
+    }
+
+    if(productoConExtra[id]){
+      carrito.push({ ...p, cantidad, nombre: `${p.nombre} - ${productoConExtra[id]}`, opcionExtra: productoConExtra[id] });
+      guardarCarrito(); mostrarCarrito(); return;
+    }
+
+   const existente = carrito.find(item=>item.id===id && !item.opcionExtra);
+if(existente){ 
+  existente.cantidad += cantidad; 
+} 
+else { 
+  carrito.push({...p, cantidad}); 
+}
+
+guardarCarrito();
+mostrarCarrito();
+notificar("✅ Producto agregado al carrito");
+  }
+
+  function quitarDelCarrito(id, opcionExtra=null){
+
+  id = String(id);
+
+  const index = carrito.findIndex(item => 
+    String(item.id) === id &&
+    (item.opcionExtra || "") === (opcionExtra || "")
+  );
+
+  if(index > -1){
+    carrito.splice(index,1);
+    guardarCarrito();
+    mostrarCarrito();
+    
+  }
+
+}
+
+  function cambiarCantidad(id, delta, opcionExtra=null){
+
+  id = String(id);
+
+  const item = carrito.find(i => String(i.id) === id && (i.opcionExtra || "") === (opcionExtra || ""));
+  const productoDB = todosProductos.find(p => String(p.id) === id);
+
+  if(item && productoDB){
+
+    const nuevoValor = item.cantidad + delta;
+
+    if(nuevoValor < 1){
+      item.cantidad = 1;
+    }
+    else if(nuevoValor > (productoDB.stock ?? 0)){
+      alert("No hay más stock disponible");
+      return;
+    }
+    else{
+      item.cantidad = nuevoValor;
+    }
+
+    guardarCarrito();
+    mostrarCarrito();
+  }
+
+}
+
+  function guardarCarrito(){
+    localStorage.setItem("carrito", JSON.stringify(carrito));
+    document.getElementById("contador").innerText = carrito.length;
+  }
+  function notificar(mensaje){
+
+  const box = document.getElementById("notificacion-carrito");
+
+  box.innerText = mensaje;
+  box.classList.add("mostrar");
+
+  setTimeout(()=>{
+    box.classList.remove("mostrar");
+  },2000);
+
+}
+  function animarAlCarrito(imgElemento){
+
+  const carritoIcono = document.querySelector(".nav-icons span");
+
+  const img = imgElemento.cloneNode(true);
+  img.classList.add("fly-img");
+
+  const rect = imgElemento.getBoundingClientRect();
+  const carritoRect = carritoIcono.getBoundingClientRect();
+
+  img.style.top = rect.top + "px";
+  img.style.left = rect.left + "px";
+
+  document.body.appendChild(img);
+
+  setTimeout(()=>{
+
+    img.style.top = carritoRect.top + "px";
+    img.style.left = carritoRect.left + "px";
+    img.style.width = "20px";
+    img.style.height = "20px";
+    img.style.opacity = "0.5";
+
+  },10);
+
+  setTimeout(()=>{
+    img.remove();
+  },800);
+
+}
+
+  function mostrarCarrito(){
+    sincronizarCarrito();
+    const cont = document.getElementById("carrito");
+    cont.innerHTML = "";
+    let total = 0;
+    carrito.forEach(p => {
+      total += p.precio*p.cantidad;
+      const div = document.createElement("div");
+      div.style.display="flex"; div.style.alignItems="center"; div.style.marginBottom="6px";
+      div.innerHTML = `
+<div style="display:flex;gap:8px;align-items:flex-start;width:100%;">
+<img src="${p.imagen}" style="width:55px;height:55px;object-fit:contain;" onerror="this.style.display='none'">
+<div style="flex:1;">
+<div style="font-weight:bold;">${p.nombre}</div>
+<div style="color:#0a1f44;margin-top:2px;">$${p.precio}</div>
+<div style="margin-top:5px;display:flex;align-items:center;gap:4px;">
+  <button onclick="cambiarCantidad('${p.id}',-1,'${p.opcionExtra || ""}')">➖</button>
+  <span>${p.cantidad}</span>
+  <button onclick="cambiarCantidad('${p.id}',1,'${p.opcionExtra || ""}')">➕</button>
+</div>
+<div style="margin-top:4px;font-weight:bold;">Subtotal: $${p.precio*p.cantidad}</div>
+</div>
+<button onclick="quitarDelCarrito('${p.id}','${p.opcionExtra || ""}')" style="background:#d9534f;color:white;margin-left:5px;">❌</button>
+</div>
+`;
+      cont.appendChild(div);
+    });
+    document.getElementById("carrito-total").innerText = `Total: $${total}`;
+  }
+
+  function vaciarCarrito(){ carrito=[]; guardarCarrito(); mostrarCarrito(); }
+
+  function comprar(){
+    if(carrito.length===0) return;
+    const fecha = new Date().toLocaleString();
+    const total = carrito.reduce((sum,p)=>sum+p.precio*p.cantidad,0);
+    const venta = { id:Date.now(), fecha, productos: carrito.map(p=>({id:p.id,nombre:p.nombre,precio:p.precio,cantidad:p.cantidad,opcionExtra:p.opcionExtra||""})), total };
+    guardarVentaFirebase(venta);
+    descontarStock(carrito);
+
+    let historialVentas = JSON.parse(localStorage.getItem("historialVentas")) || [];
+    historialVentas.push(venta);
+    localStorage.setItem("historialVentas", JSON.stringify(historialVentas));
+
+    let mensaje = "Hola, quiero comprar los siguientes productos:\n\n";
+    carrito.forEach(p => { mensaje += `- ${p.nombre}${p.opcionExtra?` (${p.opcionExtra})`:''} x${p.cantidad} - $${p.precio*p.cantidad}\n`; });
+    mensaje += `\nTotal: $${total}`;
+
+    carrito = [];
+    guardarCarrito();
+    mostrarCarrito();
+
+    const numero = "573229132955";
+    const url = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+    window.open(url,"_blank");
+  }
+
+  // --- Favoritos ---
+  function agregarAFavoritos(id){
+    const p = todosProductos.find(x=>x.id===id);
+    if(!p || p.agotado) return;
+    const existe = favoritos.find(f=>f.id===id);
+    if(!existe){ favoritos.push(p); localStorage.setItem("favoritos", JSON.stringify(favoritos)); mostrarFavoritos(); }
+  }
+
+  function mostrarFavoritos(){
+    const cont = document.getElementById("favoritos-sidebar");
+    cont.innerHTML="";
+    favoritos = favoritos.filter(item=>{ const p = todosProductos.find(x=>x.id===item.id); return p && !p.agotado; });
+    favoritos.forEach(p=>{
+      const div = document.createElement("div");
+      div.style.display="flex"; div.style.alignItems="center"; div.style.marginBottom="6px";
+      div.innerHTML = `<img src="${p.imagen}" style="width:40px;height:40px;object-fit:contain;margin-right:6px;" onerror="this.style.display='none'"><span style="flex:1;">${p.nombre}</span>`;
+      cont.appendChild(div);
+    });
+    localStorage.setItem("favoritos", JSON.stringify(favoritos));
+  }
+
+  function vaciarFavoritos(){ favoritos=[]; localStorage.setItem("favoritos", JSON.stringify(favoritos)); mostrarFavoritos(); }
+
+  // --- Categorías ---
+  function mostrarCategorias(){
+    const cont = document.getElementById("categorias");
+    cont.innerHTML = "";
+    const categoriasUnicas = [...new Set(todosProductos.map(p=>p.categoria).filter(c=>c))];
+    categoriasUnicas.forEach(c=>{
+      const div = document.createElement("div");
+      div.className="category-box"; div.innerText=c; div.onclick=()=>filtrarPorCategoria(c);
+      cont.appendChild(div);
+    });
+  }
+
+  function filtrarPorCategoria(categoria){
+    const prodsFiltrados = todosProductos.filter(p=>p.categoria===categoria);
+    mostrarProductos(prodsFiltrados);
+  }
+
+  // --- Sidebars ---
+  function toggleCarrito(){ document.getElementById("sidebar-carrito").classList.toggle("visible"); document.getElementById("overlay").style.display="block"; }
+  function toggleFavoritos(){ document.getElementById("sidebar-favoritos").classList.toggle("visible"); document.getElementById("overlay").style.display="block"; }
+  function toggleCategorias(){ document.getElementById("sidebar-categorias").classList.toggle("visible"); document.getElementById("overlay").style.display="block"; }
+
+  function scrollToTop(){ window.scrollTo({top:0,behavior:"smooth"}); }
+  function cerrarSidebars(){ 
+    document.getElementById("sidebar-carrito").classList.remove("visible"); 
+    document.getElementById("sidebar-favoritos").classList.remove("visible"); 
+    document.getElementById("sidebar-categorias").classList.remove("visible"); 
+    const sidebarExtra = document.getElementById("sidebar-extra");
+    if(sidebarExtra) sidebarExtra.style.right = "-100%";
+    document.getElementById("overlay").style.display="none"; 
+  }
+
+  // --- Función Extra para productos ---
+  function abrirExtra(id){
+
+  const producto = todosProductos.find(p => p.id === id);
+  if(!producto) return;
+
+  let sidebarExtra = document.getElementById("sidebar-extra");
+
+  if(!sidebarExtra){
+    sidebarExtra = document.createElement("div");
+    sidebarExtra.id = "sidebar-extra";
+    sidebarExtra.style.cssText = "position:fixed; right:-100%; top:0; width:320px; height:100%; background:white; box-shadow:-3px 0 12px rgba(0,0,0,0.2); transition:right 0.3s ease; padding:15px; z-index:2000;";
+    
+    sidebarExtra.innerHTML = `
+      <h3>Opciones Extra</h3>
+      <div class="inner" id="extra-opciones"></div>
+      <button onclick="cerrarExtra()" style="width:100%;background:#d9534f;color:white;padding:10px;border:none;border-radius:6px;cursor:pointer;margin-top:10px;">Cerrar</button>
+    `;
+
+    document.body.appendChild(sidebarExtra);
+  }
+
+  const cont = document.getElementById("extra-opciones");
+  cont.innerHTML = `<h4>${producto.nombre}</h4>`;
+
+  if(producto.opcionesExtra?.length){
+
+    const select = document.createElement("select");
+    select.id = `select-extra-${producto.id}`;
+    select.style.width = "100%";
+    select.style.marginBottom = "10px";
+
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.innerText = "Elegir...";
+    select.appendChild(defaultOption);
+
+    producto.opcionesExtra.forEach(op=>{
+      const option = document.createElement("option");
+      option.value = op;
+      option.innerText = op;
+      select.appendChild(option);
+    });
+
+    cont.appendChild(select);
+
+    // cuando elige opción
+    select.onchange = function(){
+
+      const opcion = this.value;
+      if(!opcion) return;
+
+      opcionElegida[producto.id] = opcion;
+      productoConExtra[producto.id] = opcion;
+
+      // cambiar texto del botón del producto
+      const botonProducto = document.querySelector(`button[onclick="abrirExtra('${producto.id}')"]`);
+
+      if(botonProducto){
+        botonProducto.innerText = " " + opcion;
+      }
+
+    };
+
+    // botón agregar
+    const btnAgregar = document.createElement("button");
+    btnAgregar.innerText = "Agregar";
+    btnAgregar.style.width = "100%";
+    btnAgregar.style.background = "#4da6ff";
+    btnAgregar.style.color = "white";
+    btnAgregar.style.padding = "10px";
+    btnAgregar.style.border = "none";
+    btnAgregar.style.borderRadius = "6px";
+    btnAgregar.style.cursor = "pointer";
+
+    btnAgregar.onclick = () => agregarExtraAlCarrito(producto.id);
+
+    cont.appendChild(btnAgregar);
+  }
+
+  sidebarExtra.classList.add("visible");
+  sidebarExtra.style.right = "0";
+  document.getElementById("overlay").style.display = "block";
+}
+
+  function agregarExtraAlCarrito(id){
+
+  const producto = todosProductos.find(p=>p.id===id);
+  const select = document.getElementById(`select-extra-${id}`);
+
+  if(!select) return;
+
+  const opcion = select.value;
+
+  if(!opcion){
+    alert("Debes elegir una opción");
+    return;
+  }
+
+  productoConExtra[id] = opcion;
+
+  cerrarExtra();
+
+}
+
+  function cerrarExtra(){ const sidebarExtra=document.getElementById("sidebar-extra"); if(sidebarExtra){ sidebarExtra.style.right="-100%"; document.getElementById("overlay").style.display="none"; } }
+
+  // --- Buscador ---
+  function buscar(){
+    const term=document.getElementById("buscador").value.toLowerCase().trim();
+    if(term===""){ mostrarProductos(); return; }
+    const prodsFiltrados = todosProductos.filter(p=>{
+      const nombre=p.nombre?.toLowerCase()||"";
+      const categoria=p.categoria?.toLowerCase()||"";
+      const codigo=p.codigo?.toLowerCase()||"";
+      const opciones=p.opcionesExtra?.join(" ").toLowerCase()||"";
+      const precio=String(p.precio||"");
+      return nombre.includes(term)||categoria.includes(term)||codigo.includes(term)||opciones.includes(term)||precio.includes(term);
+    });
+    mostrarProductos(prodsFiltrados, term);
+  }
+
+ document.addEventListener("DOMContentLoaded",()=>{
+    sincronizarCarrito();
+    mostrarProductos();
+    mostrarCarrito();
+    mostrarFavoritos();
+    mostrarCategorias();
+    document.getElementById("contador").innerText = carrito.length;
+});
+
+window.agregarAlCarritoConCantidad = agregarAlCarritoConCantidad;
+window.agregarAFavoritos = agregarAFavoritos;
+window.abrirExtra = abrirExtra;
+window.cambiarCantidad = cambiarCantidad;
+window.quitarDelCarrito = quitarDelCarrito;
+window.vaciarCarrito = vaciarCarrito;
+window.vaciarFavoritos = vaciarFavoritos;
+window.comprar = comprar;
+window.toggleCarrito = toggleCarrito;
+window.toggleFavoritos = toggleFavoritos;
+window.toggleCategorias = toggleCategorias;
+window.scrollToTop = scrollToTop;
+window.cerrarSidebars = cerrarSidebars;
+window.buscar = buscar;
+
+</script>
+</body>
+</html>
